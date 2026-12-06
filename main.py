@@ -9,7 +9,7 @@ from supabase import create_client, Client
 app = FastAPI(
     title="AI 2",
     description="Educational AI Platform",
-    version="1.1.0"
+    version="1.1.1"
 )
 
 supabase: Optional[Client] = None
@@ -27,7 +27,7 @@ def connect_supabase():
             supabase = create_client(url, key)
             print("Supabase client initialized")
         except Exception as error:
-            print("Supabase initialization failed:", str(error))
+            print("Supabase initialization failed:", repr(error))
     else:
         print("Supabase environment variables are missing")
 
@@ -62,12 +62,13 @@ def database_status():
         }
 
     try:
-        result = supabase.table("providers").select("id").limit(1).execute()
+        supabase.table("providers").select("id").limit(1).execute()
         return {
             "connected": True,
             "message": "Supabase connection successful"
         }
-    except Exception:
+    except Exception as error:
+        print("Supabase database error:", repr(error))
         return {
             "connected": False,
             "message": "Database connection could not be verified"
@@ -84,8 +85,8 @@ def providers():
                 "providers": result.data,
                 "connected": True
             }
-        except Exception:
-            pass
+        except Exception as error:
+            print("Providers error:", repr(error))
 
     return {
         "architecture": "multi-engine",
@@ -125,3 +126,4 @@ def education():
             "مقایسه نظام‌های آموزشی کشورها"
         ]
     }
+
