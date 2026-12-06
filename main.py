@@ -9,7 +9,7 @@ from supabase import create_client, Client
 app = FastAPI(
     title="AI 2",
     description="Educational AI Platform",
-    version="1.1.1"
+    version="1.2.0"
 )
 
 supabase: Optional[Client] = None
@@ -44,7 +44,9 @@ def home():
     return {
         "name": "AI 2",
         "status": "online",
-        "message": "به هوش مصنوعی AI 2 خوش آمدید"
+        "version": "1.2.0",
+        "message": "به هوش مصنوعی AI 2 خوش آمدید",
+        "mode": "free_demo"
     }
 
 
@@ -77,22 +79,29 @@ def database_status():
 
 @app.get("/api/v1/providers")
 def providers():
-    if supabase is not None:
-        try:
-            result = supabase.table("providers").select("*").execute()
-            return {
-                "architecture": "multi-engine",
-                "providers": result.data,
-                "connected": True
-            }
-        except Exception as error:
-            print("Providers error:", repr(error))
+    if supabase is None:
+        return {
+            "architecture": "multi-engine",
+            "providers": [],
+            "connected": False
+        }
 
-    return {
-        "architecture": "multi-engine",
-        "providers": ["OpenAI", "Gemini", "Claude"],
-        "connected": False
-    }
+    try:
+        result = supabase.table("providers").select("*").execute()
+
+        return {
+            "architecture": "multi-engine",
+            "providers": result.data,
+            "connected": True
+        }
+
+    except Exception as error:
+        print("Providers error:", repr(error))
+        return {
+            "architecture": "multi-engine",
+            "providers": [],
+            "connected": False
+        }
 
 
 @app.post("/api/v1/chat")
@@ -109,8 +118,13 @@ def chat(request: ChatRequest):
         "education_level": request.education_level,
         "mode": request.mode,
         "provider": request.provider,
-        "status": "received",
-        "message": "درخواست دریافت شد؛ موتور هوش مصنوعی هنوز متصل نیست."
+        "status": "demo_mode",
+        "ai_connected": False,
+        "message": (
+            "پیام شما دریافت شد. "
+            "حالت آزمایشی فعال است و موتور واقعی "
+            "هوش مصنوعی هنوز متصل نشده است."
+        )
     }
 
 
@@ -127,3 +141,13 @@ def education():
         ]
     }
 
+
+@app.get("/api/v1/system")
+def system_info():
+    return {
+        "name": "AI 2",
+        "architecture": "multi-engine",
+        "mode": "free_demo",
+        "real_ai_connected": False,
+        "database_configured": supabase is not None
+    }
