@@ -138,6 +138,44 @@ def chat(request: ChatRequest):
     }
 
 
+@app.post("/api/v1/learn")
+def learn(request: LearnRequest):
+    topic = request.topic.strip()
+
+    if not topic:
+        raise HTTPException(
+            status_code=400,
+            detail="موضوع آموزشی را وارد کنید."
+        )
+
+    return {
+        "success": True,
+        "system": "AI 2",
+        "mode": "free_demo",
+        "ai_connected": False,
+        "education_level": request.education_level,
+        "grade": request.grade,
+        "subject": request.subject,
+        "topic": topic,
+        "learning_goal": request.learning_goal,
+        "teaching_method": request.teaching_method,
+        "lesson": {
+            "title": f"آموزش موضوع: {topic}",
+            "steps": [
+                "۱. معرفی موضوع با زبان ساده",
+                "۲. بررسی مثال از زندگی روزمره",
+                "۳. یادگیری نکات اصلی",
+                "۴. انجام تمرین"
+            ],
+            "practice": [
+                f"موضوع «{topic}» را توضیح دهید.",
+                "یک مثال مرتبط بنویسید.",
+                "سه نکته مهم درس را بیان کنید."
+            ]
+        },
+        "message": "طرح آموزشی آزمایشی آماده شد."
+    }
+
 @app.get("/api/v1/education")
 def education():
     return {
