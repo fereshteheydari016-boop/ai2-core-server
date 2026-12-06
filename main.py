@@ -37,6 +37,16 @@ class ChatRequest(BaseModel):
     education_level: Optional[str] = "عمومی"
     mode: Optional[str] = "آموزشی"
     provider: Optional[str] = None
+    
+
+class LearnRequest(BaseModel):
+    education_level: str = "ابتدایی"
+    grade: str = "ششم"
+    subject: str = "علوم"
+    topic: str
+    question: Optional[str] = None
+    learning_goal: str = "یادگیری عمیق"
+    teaching_method: str = "ترکیبی"
 
 
 @app.get("/")
