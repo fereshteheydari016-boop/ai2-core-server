@@ -229,3 +229,10 @@ def system_info():
         "real_ai_connected": bool(os.environ.get("GROQ_API_KEY", "").strip()),
         "database_configured": supabase is not None
     }
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
