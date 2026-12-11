@@ -124,7 +124,7 @@ def chat(request: ChatRequest):
             detail="پیام خالی است"
         )
 
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
         raise HTTPException(
