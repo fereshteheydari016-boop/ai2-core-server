@@ -133,10 +133,13 @@ def chat(request: ChatRequest):
         )
 
     try:
-        client = OpenAI(api_key=api_key)
-
+        
+client = Groq(api_key=api_key)
         response = client.chat.completions.create(
-            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+            client = Groq(api_key=api_key)
+
+response = client.chat.completions.create(
+    model="llama-3.3-70b-versatile",
             messages=[
                 {
                     "role": "system",
