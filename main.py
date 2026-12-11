@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from supabase import create_client, Client
+from openai import OpenAI
 
 app = FastAPI(
     title="AI 2",
