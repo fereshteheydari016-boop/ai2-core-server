@@ -115,6 +115,7 @@ def providers():
         }
 
 
+
 @app.post("/api/v1/chat")
 def chat(request: ChatRequest):
     if not request.message.strip():
@@ -123,20 +124,58 @@ def chat(request: ChatRequest):
             detail="پیام خالی است"
         )
 
-    return {
-        "assistant": "AI 2",
-        "received_message": request.message,
-        "education_level": request.education_level,
-        "mode": request.mode,
-        "provider": request.provider,
-        "status": "demo_mode",
-        "ai_connected": False,
-        "message": (
-            "پیام شما دریافت شد. "
-            "حالت آزمایشی فعال است و موتور واقعی "
-            "هوش مصنوعی هنوز متصل نشده است."
+    api_key = os.getenv("OPENAI_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="کلید هوش مصنوعی تنظیم نشده است."
         )
-    }
+
+    try:
+        client = OpenAI(api_key=api_key)
+
+        response = client.chat.completions.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند. "
+                        "پاسخ‌ها را متناسب با مقطع تحصیلی کاربر، "
+                        "ساده، دقیق و آموزشی ارائه کن. "
+                        "در صورت نیاز مثال و تمرین بده."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"مقطع تحصیلی: {request.education_level}\n"
+                        f"حالت: {request.mode}\n"
+                        f"پیام: {request.message}"
+                    )
+                }
+            ],
+            max_tokens=700
+        )
+
+        answer = response.choices[0].message.content or ""
+
+        return {
+            "assistant": "AI 2",
+            "status": "success",
+            "ai_connected": True,
+            "provider": "OpenAI",
+            "message": answer
+        }
+
+    except Exception as error:
+        print("AI request failed:", repr(error))
+        raise HTTPException(
+            status_code=502,
+            detail="ارتباط با موتور هوش مصنوعی برقرار نشد."
+        )
+
 
 
 @app.post("/api/v1/learn")
