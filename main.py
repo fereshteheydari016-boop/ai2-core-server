@@ -132,31 +132,19 @@ def chat(request: ChatRequest):
             detail="کلید هوش مصنوعی تنظیم نشده است."
         )
 
-    try:
-        
-client = Groq(api_key=api_key)
-        response = client.chat.completions.create(
-            client = Groq(api_key=api_key)
+        try:
+        client = Groq(api_key=api_key)
 
-response = client.chat.completions.create(
-    model="llama-3.3-70b-versatile",
+        response = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
             messages=[
                 {
                     "role": "system",
-                    "content": (
-                        "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند. "
-                        "پاسخ‌ها را متناسب با مقطع تحصیلی کاربر، "
-                        "ساده، دقیق و آموزشی ارائه کن. "
-                        "در صورت نیاز مثال و تمرین بده."
-                    )
+                    "content": "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند. پاسخ‌ها را ساده و دقیق ارائه کن."
                 },
                 {
                     "role": "user",
-                    "content": (
-                        f"مقطع تحصیلی: {request.education_level}\n"
-                        f"حالت: {request.mode}\n"
-                        f"پیام: {request.message}"
-                    )
+                    "content": request.message
                 }
             ],
             max_tokens=700
@@ -168,17 +156,16 @@ response = client.chat.completions.create(
             "assistant": "AI 2",
             "status": "success",
             "ai_connected": True,
-            "provider": "OpenAI",
+            "provider": "Groq",
             "message": answer
         }
 
     except Exception as error:
-        print("AI request failed:", repr(error))
+        print("Groq request failed:", repr(error))
         raise HTTPException(
             status_code=502,
             detail="ارتباط با موتور هوش مصنوعی برقرار نشد."
         )
-
 
 
 @app.post("/api/v1/learn")
