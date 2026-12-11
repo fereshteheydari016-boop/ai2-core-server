@@ -5,7 +5,7 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from supabase import create_client, Client
-from openai import OpenAI
+from groq import Groq
 
 app = FastAPI(
     title="AI 2",
