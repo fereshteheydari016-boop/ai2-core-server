@@ -132,7 +132,8 @@ def chat(request: ChatRequest):
             detail="کلید هوش مصنوعی تنظیم نشده است."
         )
 
-        try:
+        
+    try:
         client = Groq(api_key=api_key)
 
         response = client.chat.completions.create(
@@ -140,7 +141,7 @@ def chat(request: ChatRequest):
             messages=[
                 {
                     "role": "system",
-                    "content": "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند. پاسخ‌ها را ساده و دقیق ارائه کن."
+                    "content": "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند."
                 },
                 {
                     "role": "user",
@@ -166,7 +167,6 @@ def chat(request: ChatRequest):
             status_code=502,
             detail="ارتباط با موتور هوش مصنوعی برقرار نشد."
         )
-
 
 @app.post("/api/v1/learn")
 def learn(request: LearnRequest):
