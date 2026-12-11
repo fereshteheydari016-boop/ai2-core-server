@@ -236,6 +236,6 @@ def system_info():
         "name": "AI 2",
         "architecture": "multi-engine",
         "mode": "free_demo",
-        "real_ai_connected": bool(os.getenv("OPENAI_API_KEY")),
+        "real_ai_connected": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
         "database_configured": supabase is not None
     }
