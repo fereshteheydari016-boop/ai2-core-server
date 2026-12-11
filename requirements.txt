@@ -3,4 +3,5 @@ uvicorn
 pydantic
 supabase
 openai
+
 groq
