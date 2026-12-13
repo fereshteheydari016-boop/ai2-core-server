@@ -1,5 +1,6 @@
 
 import os
+import traceback
 from io import BytesIO
 from typing import Optional
 
@@ -13,7 +14,7 @@ from pypdf import PdfReader
 app = FastAPI(
     title="AI 2",
     description="Educational AI Platform",
-    version="1.4.0"
+    version="1.4.1"
 )
 
 supabase: Optional[Client] = None
@@ -37,8 +38,9 @@ def connect_supabase():
         try:
             supabase = create_client(url, key)
             print("Supabase client initialized")
-        except Exception as error:
-            print("Supabase initialization failed:", repr(error))
+        except Exception:
+            print("Supabase initialization failed:")
+            traceback.print_exc()
     else:
         print("Supabase environment variables are missing")
 
@@ -89,7 +91,7 @@ def home():
     return {
         "name": "AI 2",
         "status": "online",
-        "version": "1.4.0",
+        "version": "1.4.1",
         "message": "به هوش مصنوعی AI 2 خوش آمدید",
         "mode": "free_demo"
     }
@@ -120,8 +122,9 @@ def database_status():
             "message": "Supabase connection successful"
         }
 
-    except Exception as error:
-        print("Supabase database error:", repr(error))
+    except Exception:
+        print("Supabase database error:")
+        traceback.print_exc()
 
         return {
             "connected": False,
@@ -151,8 +154,9 @@ def providers():
             "connected": True
         }
 
-    except Exception as error:
-        print("Providers error:", repr(error))
+    except Exception:
+        print("Providers error:")
+        traceback.print_exc()
 
         return {
             "architecture": "multi-engine",
@@ -207,8 +211,9 @@ def chat(request: ChatRequest):
     except HTTPException:
         raise
 
-    except Exception as error:
-        print("Groq chat failed:", repr(error))
+    except Exception:
+        print("Groq chat failed:")
+        traceback.print_exc()
 
         raise HTTPException(
             status_code=502,
@@ -282,8 +287,9 @@ def learn(request: LearnRequest):
     except HTTPException:
         raise
 
-    except Exception as error:
-        print("Learning request failed:", repr(error))
+    except Exception:
+        print("Learning request failed:")
+        traceback.print_exc()
 
         raise HTTPException(
             status_code=502,
@@ -320,7 +326,6 @@ def preview_book(book_id: str):
             )
 
         book = result.data[0]
-
         file_path = book.get("file_url")
 
         if not file_path:
@@ -329,7 +334,6 @@ def preview_book(book_id: str):
                 detail="مسیر فایل کتاب ثبت نشده است."
             )
 
-        # Only allow files inside the textbooks bucket.
         file_path = file_path.strip()
 
         if file_path.startswith("textbooks/"):
@@ -346,11 +350,19 @@ def preview_book(book_id: str):
                 detail="مسیر فایل کتاب معتبر نیست."
             )
 
+        print("Downloading textbook:", file_path)
+
         file_data = (
             supabase.storage
             .from_("textbooks")
             .download(file_path)
         )
+
+        if not file_data:
+            raise HTTPException(
+                status_code=404,
+                detail="فایل کتاب خالی یا پیدا نشده است."
+            )
 
         pdf = PdfReader(BytesIO(file_data))
 
@@ -366,6 +378,8 @@ def preview_book(book_id: str):
                 f"صفحه {page_number}:\n{page_text}"
             )
 
+        preview = "\n\n".join(extracted_text)
+
         return {
             "success": True,
             "book": book.get("title", "کتاب درسی"),
@@ -373,14 +387,15 @@ def preview_book(book_id: str):
             "subject": book.get("subject"),
             "total_pages": len(pdf.pages),
             "preview_pages": min(10, len(pdf.pages)),
-            "preview": "\n\n".join(extracted_text)[:12000]
+            "preview": preview[:12000]
         }
 
     except HTTPException:
         raise
 
-    except Exception as error:
-        print("PDF extraction failed:", repr(error))
+    except Exception:
+        print("PDF extraction failed:")
+        traceback.print_exc()
 
         raise HTTPException(
             status_code=500,
@@ -417,7 +432,7 @@ def system_info():
         "name": "AI 2",
         "architecture": "multi-engine",
         "mode": "free_demo",
-        "version": "1.4.0",
+        "version": "1.4.1",
         "real_ai_connected": bool(
             os.environ.get("GROQ_API_KEY", "").strip()
         ),
