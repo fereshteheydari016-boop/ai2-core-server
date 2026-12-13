@@ -1,27 +1,37 @@
 
 import os
+from io import BytesIO
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from supabase import create_client, Client
 from groq import Groq
+from pypdf import PdfReader
+
 
 app = FastAPI(
     title="AI 2",
     description="Educational AI Platform",
-    version="1.3.0"
+    version="1.4.0"
 )
 
 supabase: Optional[Client] = None
 
+
+# -----------------------------
+# DATABASE CONNECTION
+# -----------------------------
 
 @app.on_event("startup")
 def connect_supabase():
     global supabase
 
     url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_ANON_KEY")
+    key = (
+        os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        or os.getenv("SUPABASE_ANON_KEY")
+    )
 
     if url and key:
         try:
@@ -32,6 +42,10 @@ def connect_supabase():
     else:
         print("Supabase environment variables are missing")
 
+
+# -----------------------------
+# DATA MODELS
+# -----------------------------
 
 class ChatRequest(BaseModel):
     message: str
@@ -50,6 +64,10 @@ class LearnRequest(BaseModel):
     teaching_method: str = "ترکیبی"
 
 
+# -----------------------------
+# AI ENGINE
+# -----------------------------
+
 def get_groq_client():
     api_key = os.getenv("GROQ_API_KEY")
 
@@ -62,12 +80,16 @@ def get_groq_client():
     return Groq(api_key=api_key)
 
 
+# -----------------------------
+# HOME
+# -----------------------------
+
 @app.get("/")
 def home():
     return {
         "name": "AI 2",
         "status": "online",
-        "version": "1.3.0",
+        "version": "1.4.0",
         "message": "به هوش مصنوعی AI 2 خوش آمدید",
         "mode": "free_demo"
     }
@@ -77,6 +99,10 @@ def home():
 def health():
     return {"status": "healthy"}
 
+
+# -----------------------------
+# DATABASE STATUS
+# -----------------------------
 
 @app.get("/api/v1/database-status")
 def database_status():
@@ -88,17 +114,24 @@ def database_status():
 
     try:
         supabase.table("providers").select("id").limit(1).execute()
+
         return {
             "connected": True,
             "message": "Supabase connection successful"
         }
+
     except Exception as error:
         print("Supabase database error:", repr(error))
+
         return {
             "connected": False,
             "message": "Database connection could not be verified"
         }
 
+
+# -----------------------------
+# AI PROVIDERS
+# -----------------------------
 
 @app.get("/api/v1/providers")
 def providers():
@@ -120,12 +153,17 @@ def providers():
 
     except Exception as error:
         print("Providers error:", repr(error))
+
         return {
             "architecture": "multi-engine",
             "providers": [],
             "connected": False
         }
 
+
+# -----------------------------
+# CHAT
+# -----------------------------
 
 @app.post("/api/v1/chat")
 def chat(request: ChatRequest):
@@ -168,13 +206,19 @@ def chat(request: ChatRequest):
 
     except HTTPException:
         raise
+
     except Exception as error:
         print("Groq chat failed:", repr(error))
+
         raise HTTPException(
             status_code=502,
             detail="ارتباط با موتور هوش مصنوعی برقرار نشد."
         )
 
+
+# -----------------------------
+# EDUCATIONAL LESSON GENERATION
+# -----------------------------
 
 @app.post("/api/v1/learn")
 def learn(request: LearnRequest):
@@ -237,13 +281,116 @@ def learn(request: LearnRequest):
 
     except HTTPException:
         raise
+
     except Exception as error:
         print("Learning request failed:", repr(error))
+
         raise HTTPException(
             status_code=502,
             detail="در تولید درس خطایی رخ داد."
         )
 
+
+# -----------------------------
+# TEXTBOOK PDF READER
+# -----------------------------
+
+@app.get("/api/v1/books/{book_id}/preview")
+def preview_book(book_id: str):
+
+    if supabase is None:
+        raise HTTPException(
+            status_code=503,
+            detail="اتصال به پایگاه داده برقرار نیست."
+        )
+
+    try:
+        result = (
+            supabase.table("books")
+            .select("*")
+            .eq("id", book_id)
+            .limit(1)
+            .execute()
+        )
+
+        if not result.data:
+            raise HTTPException(
+                status_code=404,
+                detail="کتاب مورد نظر پیدا نشد."
+            )
+
+        book = result.data[0]
+
+        file_path = book.get("file_url")
+
+        if not file_path:
+            raise HTTPException(
+                status_code=404,
+                detail="مسیر فایل کتاب ثبت نشده است."
+            )
+
+        # Only allow files inside the textbooks bucket.
+        file_path = file_path.strip()
+
+        if file_path.startswith("textbooks/"):
+            file_path = file_path[len("textbooks/"):]
+
+        if (
+            not file_path
+            or file_path.startswith("/")
+            or "://" in file_path
+            or ".." in file_path
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="مسیر فایل کتاب معتبر نیست."
+            )
+
+        file_data = (
+            supabase.storage
+            .from_("textbooks")
+            .download(file_path)
+        )
+
+        pdf = PdfReader(BytesIO(file_data))
+
+        extracted_text = []
+
+        for page_number, page in enumerate(
+            pdf.pages[:10],
+            start=1
+        ):
+            page_text = page.extract_text() or ""
+
+            extracted_text.append(
+                f"صفحه {page_number}:\n{page_text}"
+            )
+
+        return {
+            "success": True,
+            "book": book.get("title", "کتاب درسی"),
+            "grade": book.get("grade"),
+            "subject": book.get("subject"),
+            "total_pages": len(pdf.pages),
+            "preview_pages": min(10, len(pdf.pages)),
+            "preview": "\n\n".join(extracted_text)[:12000]
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("PDF extraction failed:", repr(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="خواندن فایل کتاب با خطا مواجه شد."
+        )
+
+
+# -----------------------------
+# EDUCATION FEATURES
+# -----------------------------
 
 @app.get("/api/v1/education")
 def education():
@@ -254,10 +401,15 @@ def education():
             "یادگیری اکتشافی",
             "تمرین و ارزشیابی",
             "آموزش و پرورش تطبیقی",
-            "مقایسه نظام‌های آموزشی کشورها"
+            "مقایسه نظام‌های آموزشی کشورها",
+            "خواندن کتاب‌های درسی PDF"
         ]
     }
 
+
+# -----------------------------
+# SYSTEM INFORMATION
+# -----------------------------
 
 @app.get("/api/v1/system")
 def system_info():
@@ -265,12 +417,17 @@ def system_info():
         "name": "AI 2",
         "architecture": "multi-engine",
         "mode": "free_demo",
+        "version": "1.4.0",
         "real_ai_connected": bool(
             os.environ.get("GROQ_API_KEY", "").strip()
         ),
         "database_configured": supabase is not None
     }
 
+
+# -----------------------------
+# SERVER
+# -----------------------------
 
 if __name__ == "__main__":
     import uvicorn
