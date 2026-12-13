@@ -10,7 +10,7 @@ from groq import Groq
 app = FastAPI(
     title="AI 2",
     description="Educational AI Platform",
-    version="1.2.0"
+    version="1.3.0"
 )
 
 supabase: Optional[Client] = None
@@ -38,7 +38,7 @@ class ChatRequest(BaseModel):
     education_level: Optional[str] = "عمومی"
     mode: Optional[str] = "آموزشی"
     provider: Optional[str] = None
-    
+
 
 class LearnRequest(BaseModel):
     education_level: str = "ابتدایی"
@@ -50,12 +50,24 @@ class LearnRequest(BaseModel):
     teaching_method: str = "ترکیبی"
 
 
+def get_groq_client():
+    api_key = os.getenv("GROQ_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="کلید موتور هوش مصنوعی تنظیم نشده است."
+        )
+
+    return Groq(api_key=api_key)
+
+
 @app.get("/")
 def home():
     return {
         "name": "AI 2",
         "status": "online",
-        "version": "1.2.0",
+        "version": "1.3.0",
         "message": "به هوش مصنوعی AI 2 خوش آمدید",
         "mode": "free_demo"
     }
@@ -115,7 +127,6 @@ def providers():
         }
 
 
-
 @app.post("/api/v1/chat")
 def chat(request: ChatRequest):
     if not request.message.strip():
@@ -124,24 +135,18 @@ def chat(request: ChatRequest):
             detail="پیام خالی است"
         )
 
-    api_key = os.getenv("GROQ_API_KEY")
-
-    if not api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="کلید هوش مصنوعی تنظیم نشده است."
-        )
-
-        
     try:
-        client = Groq(api_key=api_key)
+        client = get_groq_client()
 
         response = client.chat.completions.create(
-           model="openai/gpt-oss-120b",
+            model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "system",
-                    "content": "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند."
+                    "content": (
+                        "تو AI 2 هستی؛ یک دستیار آموزشی هوشمند. "
+                        "به زبان کاربر، دقیق و قابل فهم پاسخ بده."
+                    )
                 },
                 {
                     "role": "user",
@@ -161,12 +166,15 @@ def chat(request: ChatRequest):
             "message": answer
         }
 
+    except HTTPException:
+        raise
     except Exception as error:
-        print("Groq request failed:", repr(error))
+        print("Groq chat failed:", repr(error))
         raise HTTPException(
             status_code=502,
             detail="ارتباط با موتور هوش مصنوعی برقرار نشد."
-        (
+        )
+
 
 @app.post("/api/v1/learn")
 def learn(request: LearnRequest):
@@ -176,23 +184,20 @@ def learn(request: LearnRequest):
             detail="موضوع آموزشی را وارد کنید."
         )
 
-    api_key = os.getenv("GROQ_API_KEY")
-
-    if not api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="موتور هوش مصنوعی متصل نیست."
-        )
-
     try:
-        client = Groq(api_key=api_key)
+        client = get_groq_client()
 
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "system",
-                    "content": "تو معلم هوشمند AI 2 هستی. درس را متناسب با پایه تحصیلی، ساده، دقیق و مرحله‌به‌مرحله آموزش بده. مثال، تمرین و پرسش پایانی ارائه کن."
+                    "content": (
+                        "تو معلم هوشمند AI 2 هستی. "
+                        "درس را متناسب با پایه تحصیلی، ساده، دقیق "
+                        "و مرحله‌به‌مرحله آموزش بده. "
+                        "مثال، تمرین و پرسش پایانی ارائه کن."
+                    )
                 },
                 {
                     "role": "user",
@@ -206,6 +211,12 @@ def learn(request: LearnRequest):
 سؤال دانش‌آموز: {request.question or "ندارد"}
 
 یک درس کامل و جذاب طراحی کن.
+شامل:
+۱. هدف‌های یادگیری
+۲. توضیح ساده درس
+۳. مثال کاربردی
+۴. تمرین
+۵. پرسش پایانی
 """
                 }
             ],
@@ -217,15 +228,23 @@ def learn(request: LearnRequest):
             "system": "AI 2",
             "ai_connected": True,
             "provider": "Groq",
-            "lesson": response.choices[0].message.content
+            "education_level": request.education_level,
+            "grade": request.grade,
+            "subject": request.subject,
+            "topic": request.topic,
+            "lesson": response.choices[0].message.content or ""
         }
 
+    except HTTPException:
+        raise
     except Exception as error:
         print("Learning request failed:", repr(error))
         raise HTTPException(
             status_code=502,
             detail="در تولید درس خطایی رخ داد."
         )
+
+
 @app.get("/api/v1/education")
 def education():
     return {
@@ -246,11 +265,16 @@ def system_info():
         "name": "AI 2",
         "architecture": "multi-engine",
         "mode": "free_demo",
-        "real_ai_connected": bool(os.environ.get("GROQ_API_KEY", "").strip()),
+        "real_ai_connected": bool(
+            os.environ.get("GROQ_API_KEY", "").strip()
+        ),
         "database_configured": supabase is not None
     }
+
+
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(
         app,
         host="0.0.0.0",
