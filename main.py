@@ -137,7 +137,7 @@ def chat(request: ChatRequest):
         client = Groq(api_key=api_key)
 
         response = client.chat.completions.create(
-           model="openai/gpt-oss-120b",,
+           model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "system",
