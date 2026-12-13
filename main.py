@@ -166,46 +166,66 @@ def chat(request: ChatRequest):
         raise HTTPException(
             status_code=502,
             detail="ارتباط با موتور هوش مصنوعی برقرار نشد."
-        )
+        (
 
 @app.post("/api/v1/learn")
 def learn(request: LearnRequest):
-    topic = request.topic.strip()
-
-    if not topic:
+    if not request.topic.strip():
         raise HTTPException(
             status_code=400,
             detail="موضوع آموزشی را وارد کنید."
         )
 
-    return {
-        "success": True,
-        "system": "AI 2",
-        "mode": "free_demo",
-        "ai_connected": False,
-        "education_level": request.education_level,
-        "grade": request.grade,
-        "subject": request.subject,
-        "topic": topic,
-        "learning_goal": request.learning_goal,
-        "teaching_method": request.teaching_method,
-        "lesson": {
-            "title": f"آموزش موضوع: {topic}",
-            "steps": [
-                "۱. معرفی موضوع با زبان ساده",
-                "۲. بررسی مثال از زندگی روزمره",
-                "۳. یادگیری نکات اصلی",
-                "۴. انجام تمرین"
-            ],
-            "practice": [
-                f"موضوع «{topic}» را توضیح دهید.",
-                "یک مثال مرتبط بنویسید.",
-                "سه نکته مهم درس را بیان کنید."
-            ]
-        },
-        "message": "طرح آموزشی آزمایشی آماده شد."
-    }
+    api_key = os.getenv("GROQ_API_KEY")
 
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="موتور هوش مصنوعی متصل نیست."
+        )
+
+    try:
+        client = Groq(api_key=api_key)
+
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "تو معلم هوشمند AI 2 هستی. درس را متناسب با پایه تحصیلی، ساده، دقیق و مرحله‌به‌مرحله آموزش بده. مثال، تمرین و پرسش پایانی ارائه کن."
+                },
+                {
+                    "role": "user",
+                    "content": f"""
+مقطع: {request.education_level}
+پایه: {request.grade}
+درس: {request.subject}
+موضوع: {request.topic}
+هدف یادگیری: {request.learning_goal}
+روش تدریس: {request.teaching_method}
+سؤال دانش‌آموز: {request.question or "ندارد"}
+
+یک درس کامل و جذاب طراحی کن.
+"""
+                }
+            ],
+            max_tokens=1200
+        )
+
+        return {
+            "success": True,
+            "system": "AI 2",
+            "ai_connected": True,
+            "provider": "Groq",
+            "lesson": response.choices[0].message.content
+        }
+
+    except Exception as error:
+        print("Learning request failed:", repr(error))
+        raise HTTPException(
+            status_code=502,
+            detail="در تولید درس خطایی رخ داد."
+        )
 @app.get("/api/v1/education")
 def education():
     return {
