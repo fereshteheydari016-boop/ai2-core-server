@@ -14,7 +14,7 @@ from pypdf import PdfReader
 app = FastAPI(
     title="AI 2",
     description="Educational AI Platform",
-    version="1.4.1"
+    version="1.4.2"
 )
 
 supabase: Optional[Client] = None
@@ -28,21 +28,26 @@ supabase: Optional[Client] = None
 def connect_supabase():
     global supabase
 
-    url = os.getenv("SUPABASE_URL")
+    url = os.getenv("SUPABASE_URL", "").strip()
+
     key = (
-        os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-        or os.getenv("SUPABASE_ANON_KEY")
+        os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        or os.getenv("SUPABASE_SERVER_KEY", "").strip()
+        or os.getenv("SUPABASE_ANON_KEY", "").strip()
     )
 
-    if url and key:
-        try:
-            supabase = create_client(url, key)
-            print("Supabase client initialized")
-        except Exception:
-            print("Supabase initialization failed:")
-            traceback.print_exc()
-    else:
+    if not url or not key:
         print("Supabase environment variables are missing")
+        return
+
+    try:
+        supabase = create_client(url, key)
+        print("Supabase client initialized")
+
+    except Exception:
+        supabase = None
+        print("Supabase initialization failed:")
+        traceback.print_exc()
 
 
 # -----------------------------
@@ -71,7 +76,7 @@ class LearnRequest(BaseModel):
 # -----------------------------
 
 def get_groq_client():
-    api_key = os.getenv("GROQ_API_KEY")
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
 
     if not api_key:
         raise HTTPException(
@@ -91,7 +96,7 @@ def home():
     return {
         "name": "AI 2",
         "status": "online",
-        "version": "1.4.1",
+        "version": "1.4.2",
         "message": "به هوش مصنوعی AI 2 خوش آمدید",
         "mode": "free_demo"
     }
@@ -108,6 +113,7 @@ def health():
 
 @app.get("/api/v1/database-status")
 def database_status():
+
     if supabase is None:
         return {
             "connected": False,
@@ -138,6 +144,7 @@ def database_status():
 
 @app.get("/api/v1/providers")
 def providers():
+
     if supabase is None:
         return {
             "architecture": "multi-engine",
@@ -171,6 +178,7 @@ def providers():
 
 @app.post("/api/v1/chat")
 def chat(request: ChatRequest):
+
     if not request.message.strip():
         raise HTTPException(
             status_code=400,
@@ -227,6 +235,7 @@ def chat(request: ChatRequest):
 
 @app.post("/api/v1/learn")
 def learn(request: LearnRequest):
+
     if not request.topic.strip():
         raise HTTPException(
             status_code=400,
@@ -428,11 +437,12 @@ def education():
 
 @app.get("/api/v1/system")
 def system_info():
+
     return {
         "name": "AI 2",
         "architecture": "multi-engine",
         "mode": "free_demo",
-        "version": "1.4.1",
+        "version": "1.4.2",
         "real_ai_connected": bool(
             os.environ.get("GROQ_API_KEY", "").strip()
         ),
